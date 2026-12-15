@@ -38,6 +38,10 @@ from app.agent.mcp.router import (
     route_mcp_tool_call,
 )
 
+from app.agent.graph.knowledge_routing import (
+    should_use_knowledge_search,
+)
+
 
 # ==========================
 # RAG Tools
@@ -273,144 +277,6 @@ def get_mcp_tool_route(
     return tool_route
 
 
-KNOWLEDGE_SCOPE_KEYWORDS = [
-    "知识库",
-    "资料库",
-    "文档库",
-    "knowledge base",
-]
-
-
-DOCUMENT_SCOPE_KEYWORDS = [
-    "内部资料",
-    "上传文档",
-    "上传的文档",
-    "文档",
-    "资料",
-    "文件",
-]
-
-
-KNOWLEDGE_QUERY_KEYWORDS = [
-    "查",
-    "查询",
-    "检索",
-    "搜索",
-    "找",
-    "看看",
-    "帮我看",
-    "根据",
-    "基于",
-    "参考",
-    "从",
-    "search",
-    "retrieve",
-]
-
-
-SCOPE_LOCATION_MARKERS = [
-    "里",
-    "中",
-    "内",
-    "里面",
-    "当中",
-]
-
-
-def contains_any(
-    text: str,
-    keywords,
-):
-    return any(
-        keyword in text
-        for keyword in keywords
-    )
-
-
-def has_scoped_location(
-    text: str,
-    scopes,
-):
-    return any(
-        f"{scope}{marker}" in text
-        for scope in scopes
-        for marker in SCOPE_LOCATION_MARKERS
-    )
-
-
-def is_knowledge_search_intent(
-    user_input: str,
-):
-    """
-    只有用户明确要求查询知识库或上传资料时，才进入 RAG。
-    """
-
-    if not isinstance(
-        user_input,
-        str,
-    ):
-
-        return False
-
-    text = user_input.lower().strip()
-
-    if not text:
-
-        return False
-
-    if text.startswith(
-        (
-            "知识库:",
-            "知识库：",
-            "kb:",
-            "kb：",
-        )
-    ):
-
-        return True
-
-    has_knowledge_scope = contains_any(
-        text,
-        KNOWLEDGE_SCOPE_KEYWORDS,
-    )
-
-    has_document_scope = contains_any(
-        text,
-        DOCUMENT_SCOPE_KEYWORDS,
-    )
-
-    has_query_intent = contains_any(
-        text,
-        KNOWLEDGE_QUERY_KEYWORDS,
-    )
-
-    if (
-        has_knowledge_scope
-        and (
-            has_query_intent
-            or has_scoped_location(
-                text,
-                KNOWLEDGE_SCOPE_KEYWORDS,
-            )
-        )
-    ):
-
-        return True
-
-    if (
-        has_document_scope
-        and has_query_intent
-        and has_scoped_location(
-            text,
-            DOCUMENT_SCOPE_KEYWORDS,
-        )
-    ):
-
-        return True
-
-    return False
-
-
 def should_force_search_knowledge(
     state,
 ):
@@ -445,7 +311,7 @@ def should_force_search_knowledge(
 
         return False
 
-    return is_knowledge_search_intent(
+    return should_use_knowledge_search(
         latest_user_message.content
     )
 
